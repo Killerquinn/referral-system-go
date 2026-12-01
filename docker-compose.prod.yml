@@ -1,0 +1,8 @@
+services:
+  backend:
+    build: !reset null
+    image: ghcr.io/killerquinn/referral-backend:${BACKEND_TAG:-latest}
+
+  frontend:
+    build: !reset null
+    image: ghcr.io/killerquinn/referral-frontend:${FRONTEND_TAG:-latest}
