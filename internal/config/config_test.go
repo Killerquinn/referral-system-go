@@ -58,6 +58,7 @@ func TestCheckProductionSecrets(t *testing.T) {
 		Refresh: RefreshConfig{HMACSecret: strong},
 		Code:    RecoveryCodeConfig{HMACSecret: strong},
 		Options: Options{FrontendURL: "https://example.com"},
+		Mail:    Mailer{ResendAPIKey: "re_test", Secret: strong},
 	}
 	if err := checkProductionSecrets(cfg); err != nil {
 		t.Fatalf("valid config rejected: %v", err)

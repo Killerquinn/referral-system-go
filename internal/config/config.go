@@ -234,7 +234,7 @@ func envKey(s string) string {
 	case "APP_MAIL_SECRET_KEY":
 		return "mail.secret_key"
 	default:
-		return strings.ToLower(s)
+		return ""
 	}
 }
 
