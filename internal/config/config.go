@@ -28,6 +28,7 @@ type Config struct {
 	Refresh RefreshConfig
 	Code    RecoveryCodeConfig
 	Options Options
+	Mail    Mailer
 }
 
 type ServerConfig struct {
@@ -95,6 +96,12 @@ type RecoveryCodeConfig struct {
 	TTL        time.Duration `koanf:"code_ttl"` // password reset: the user is waiting for it right now
 	// email verification: sent on register, the user may open the email much later
 	VerifyTTL time.Duration `koanf:"verify_ttl"`
+}
+
+type Mailer struct {
+	ResendAPIKey string `koanf:"resend_api_key"`
+	From         string `koanf:"from"`
+	Secret       string `koanf:"secret_key"`
 }
 
 type Options struct {
@@ -220,6 +227,12 @@ func envKey(s string) string {
 		return "r2.private_bucket"
 	case "APP_R2_PUBLIC_BASE_URL":
 		return "r2.public_base_url"
+	case "APP_RESEND_API_KEY":
+		return "mail.resend_api_key"
+	case "APP_MAIL_FROM":
+		return "mail.from"
+	case "APP_MAIL_SECRET_KEY":
+		return "mail.secret_key"
 	default:
 		return strings.ToLower(s)
 	}
@@ -242,6 +255,7 @@ func checkProductionSecrets(cfg *Config) error {
 		"APP_JWT_SECRET_KEY":                cfg.JWT.Secret,
 		"APP_HMAC_SECRET_KEY":               cfg.Refresh.HMACSecret,
 		"APP_RECOVERY_CODE_HMAC_SECRET_KEY": cfg.Code.HMACSecret,
+		"APP_MAIL_SECRET_KEY":               cfg.Mail.Secret,
 	}
 	for name, v := range secrets {
 		if len(v) < 32 || strings.Contains(v, "supersecret") {
@@ -250,6 +264,10 @@ func checkProductionSecrets(cfg *Config) error {
 	}
 	if cfg.Options.FrontendURL == "" || strings.Contains(cfg.Options.FrontendURL, "localhost") {
 		return fmt.Errorf("APP_FRONTEND_URL must be the public frontend URL, got %q", cfg.Options.FrontendURL)
+	}
+
+	if cfg.Mail.ResendAPIKey == "" {
+		return fmt.Errorf("resend api key is missing")
 	}
 	return nil
 }

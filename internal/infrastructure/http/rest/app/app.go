@@ -52,6 +52,7 @@ func New(logger *zap.Logger, pool *pgxpool.Pool, storage *r2.Client, port int, t
 	secret := cfg.JWT.Secret
 	hmacsecret := cfg.Refresh.HMACSecret
 	codeHMACSecret := cfg.Code.HMACSecret
+	mailSecret := cfg.Mail.Secret
 
 	jobs, err := queue.New(logger, pool)
 	if err != nil {
@@ -150,10 +151,21 @@ func New(logger *zap.Logger, pool *pgxpool.Pool, storage *r2.Client, port int, t
 		uploadService,      // deletes the previous background / music file when it's replaced
 		[]byte(hmacsecret), // keys the daily visitor hashes of the view counter
 	)
+
+	//MAILER
+
+	resendMailer := mailer.NewResendMailer(logger, cfg.Mail.ResendAPIKey, cfg.Mail.From, []byte(mailSecret))
+
+	//------
 	jobs.SetViewsCleaner(pageService)
 	jobs.SetSessionsCleaner(authService)
-	// dev: codes go to the log. TODO: swap for a real provider (Resend) once there is a domain
-	jobs.SetMailer(mailer.NewLogMailer(logger))
+	// dev, local: codes go to the log
+	switch cfg.Server.Env {
+	case "production":
+		jobs.SetMailer(resendMailer)
+	default:
+		jobs.SetMailer(mailer.NewLogMailer(logger))
+	}
 
 	app := rest.NewApp(logger, cfg, authService, userService, referralService, postservice, uploadService, pageService)
 
