@@ -10,7 +10,7 @@ send() {
         --data-urlencode text="$1"
 }
 
-
+stamp="$HOME/.otta-alerts.last"
 load=$(cut -d' ' -f2 /proc/loadavg)
 cores=$(nproc)
 mem=$(free | awk '/^Mem:/ {print int(($2-$7)*100/$2)}')
@@ -31,5 +31,11 @@ if [ "$disk" -ge 80 ]; then
 fi
 
 if [ -n "$problems" ]; then
-  send "⚠️ otta prod"$'\n'"$problems"
+  recent=$(find "$stamp" -mmin -60 2>/dev/null || true)
+
+  if [ -z "$recent" ]; then
+    send "⚠️ otta prod"$'\n'"$problems"
+    touch "$stamp"  
+  fi
+
 fi
