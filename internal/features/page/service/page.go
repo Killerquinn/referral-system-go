@@ -273,6 +273,11 @@ func validateSettings(s *dto.PageSettings) error {
 		seen[b.Type] = struct{}{}
 	}
 
+	if s.MusicVolume != nil {
+		if *s.MusicVolume < 0 || *s.MusicVolume > 100 {
+			return invalidSettings("music volume must be 0 to 100")
+		}
+	}
 	return nil
 }
 
