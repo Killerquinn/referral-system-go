@@ -49,7 +49,8 @@ type sessionRegister interface {
 
 type newUser interface {
 	User(ctx context.Context, email string) (auth.User, error) //get user
-	SaveNewUser(ctx context.Context, username string, email string, password []byte) (uid string, err error)
+	IssueSignUpCode(ctx context.Context, email, hexHash string, expiresAt time.Time) error
+	CreateUserWithCode(ctx context.Context, username, email, codeHash string, passHash []byte, maxAttempts int) (string, error)
 }
 type passwordRecovery interface {
 	IssueCode(ctx context.Context, userID, purpose, hexHash string, expiresAt time.Time) error
@@ -105,11 +106,12 @@ func New(
 const (
 	purposePassword = "password_recovery"
 	purposeEmail    = "email_verify"
+	purposeSignup   = "signup"
 	// wrong guesses before the code is burned (and new codes are locked for a while, see processAttemptQuery)
 	maxCodeAttempts = 5
 )
 
-func (auth *Auth) RegisterUser(ctx context.Context, username string, email string, password string) (userid string, err error) {
+func (auth *Auth) RegisterUser(ctx context.Context, username string, email string, password string, code string) (userid string, err error) {
 	const op = "auth/service.registernewuser"
 
 	log := auth.log.With(
@@ -131,22 +133,60 @@ func (auth *Auth) RegisterUser(ctx context.Context, username string, email strin
 		return "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	id, err := auth.newUser.SaveNewUser(ctx, username, email, hashedPass)
+	codeHash := httpfeatures.HashCode(code, email, purposeSignup, auth.codehmacsecret)
+
+	id, err := auth.newUser.CreateUserWithCode(ctx, username, email, codeHash, hashedPass, maxCodeAttempts)
 	if err != nil {
 		if errors.Is(err, sharederrors.ErrNotUniqueUsername) {
 			return "", sharederrors.ErrNotUniqueUsername
+		}
+		if errors.Is(err, sharederrors.ErrInvalidCode) {
+			return "", sharederrors.ErrInvalidCode
 		}
 		log.Error("error", zap.Error(err))
 		return "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	// best effort: the account is already created, a failed email must not fail the registration.
-	// The user can always press "resend code" later.
-	if err := auth.SendEmailVerification(ctx, id); err != nil {
-		log.Warn("failed to send verification code after register", zap.Error(err))
+	return id, nil
+}
+
+func (auth *Auth) SendSignUpCode(ctx context.Context, email string) error {
+	const op = "auth/service.SendEmailVerification"
+
+	log := auth.log.With(
+		zap.String("op", op),
+		zap.String("email", email),
+	)
+
+	if err := auth.userAuth.UserExists(ctx, email); err != nil {
+		if errors.Is(err, sharederrors.ErrUserAlreadyRegistered) {
+			return err
+		}
+		return fmt.Errorf("%s:%w", op, err)
 	}
 
-	return id, nil
+	rawCode, err := httpfeatures.GenerateCode()
+	if err != nil {
+		log.Error("err occured while generating code", zap.Error(err))
+		return fmt.Errorf("%s:%w", op, err)
+	}
+
+	codeHash := httpfeatures.HashCode(rawCode, email, purposeSignup, auth.codehmacsecret)
+
+	if err := auth.newUser.IssueSignUpCode(ctx, email, codeHash, time.Now().Add(auth.codeTTL)); err != nil {
+		if errors.Is(err, sharederrors.ErrCodeCooldown) {
+			return sharederrors.ErrCodeCooldown
+		}
+		log.Error("err occured while issuing code", zap.Error(err))
+		return fmt.Errorf("%s:%w", op, err)
+	}
+
+	if err := auth.emailVerifySender.EnqueueSendVerifyCode(ctx, email, rawCode); err != nil {
+		log.Error("err occured while enqueueing verify email", zap.Error(err))
+		return fmt.Errorf("%s:%w", op, err)
+	}
+
+	return nil
 }
 
 func (auth *Auth) Login(ctx context.Context, email string, password string, userAgent string, userIP string) (actoken string, rtoken string, err error) {

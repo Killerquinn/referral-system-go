@@ -25,6 +25,15 @@ func ValidateNewUser(req *dto.RegisterNewUserRequest) error {
 		ozzoval.Field(&req.Email, ozzoval.Required, ozzoval.By(isValidEmail), ozzoval.Length(7, 60)),
 		ozzoval.Field(&req.Password, ozzoval.Required, ozzoval.By(validatePassword)),
 		ozzoval.Field(&req.Username, ozzoval.Required, ozzoval.Length(httpfeatures.UsernameMinLen, httpfeatures.UsernameMaxLen)),
+		ozzoval.Field(&req.Code, ozzoval.Required, ozzoval.Match(reResetCode)),
+	)
+}
+
+// ValidateSignUpCode: same email rules as ValidateNewUser, so we never mail a code that can't be used.
+func ValidateSignUpCode(req *dto.SignUpCodeRequest) error {
+	return ozzoval.ValidateStruct(
+		req,
+		ozzoval.Field(&req.Email, ozzoval.Required, ozzoval.By(isValidEmail), ozzoval.Length(7, 60)),
 	)
 }
 

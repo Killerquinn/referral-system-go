@@ -18,7 +18,8 @@ import (
 )
 
 type AuthService interface {
-	RegisterUser(ctx context.Context, username string, email string, password string) (userid string, err error)
+	RegisterUser(ctx context.Context, username string, email string, password string, code string) (userid string, err error)
+	SendSignUpCode(ctx context.Context, email string) error
 	Login(ctx context.Context, email string, password string, userAgent string, userIP string) (actoken string, rtoken string, err error)
 	Logout(ctx context.Context, rawRefresh string) error
 	LogoutAll(ctx context.Context, userID string) error
@@ -45,7 +46,9 @@ func NewAuthHandler(as AuthService, el EmailLimiter) *HandlerRest {
 func Register(r chi.Router, as AuthService, ipLimiter *localmdw.RateLimiter, emailLimiter EmailLimiter) {
 	h := NewAuthHandler(as, emailLimiter)
 
-	r.Post("/auth/register", h.RegisterNewUser)
+	// public: the IP limit plus the 60s per-email cooldown in the DB keep it from flooding someone's inbox
+	r.With(ipLimiter.ByIP).Post("/auth/register/code", h.SendSignUpCode)
+	r.With(ipLimiter.ByIP).Post("/auth/register", h.RegisterNewUser)
 	r.With(ipLimiter.ByIP).Post("/auth/login", h.UserLogIn)
 	r.Post("/auth/refresh", h.Refresh)
 	r.Post("/auth/logout", h.UserLogOut)
@@ -57,9 +60,37 @@ var (
 	ErrInvalidCreds = errors.New("invalid credentials")
 )
 
-func (h *HandlerRest) RegisterNewUser(w http.ResponseWriter, r *http.Request) {
-	const op = "handler.RegisterNewUser"
+// SendSignUpCode mails a code to an address that has no account yet. The account itself is created
+// by RegisterNewUser, only together with the right code.
+func (h *HandlerRest) SendSignUpCode(w http.ResponseWriter, r *http.Request) {
+	var req dto.SignUpCodeRequest
 
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		responseReturn(w, http.StatusBadRequest, "bad request")
+		return
+	}
+
+	if err := ValidateSignUpCode(&req); err != nil {
+		responseReturn(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if err := h.service.SendSignUpCode(r.Context(), req.Email); err != nil {
+		switch {
+		case errors.Is(err, sharederrors.ErrUserAlreadyRegistered):
+			responseReturn(w, http.StatusConflict, sharederrors.ErrUserAlreadyRegistered.Error())
+		case errors.Is(err, sharederrors.ErrCodeCooldown):
+			responseReturn(w, http.StatusTooManyRequests, "wait a minute before requesting a new code")
+		default:
+			responseReturn(w, http.StatusInternalServerError, "internal server error")
+		}
+		return
+	}
+
+	responseReturn(w, http.StatusOK, "code sent")
+}
+
+func (h *HandlerRest) RegisterNewUser(w http.ResponseWriter, r *http.Request) {
 	var req dto.RegisterNewUserRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -68,12 +99,16 @@ func (h *HandlerRest) RegisterNewUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := ValidateNewUser(&req); err != nil {
-		responseReturn(w, http.StatusBadRequest, fmt.Sprintf("%s:%s", op, err.Error()))
+		responseReturn(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	userID, err := h.service.RegisterUser(r.Context(), req.Username, req.Email, req.Password)
+	userID, err := h.service.RegisterUser(r.Context(), req.Username, req.Email, req.Password, req.Code)
 	if err != nil {
+		if errors.Is(err, sharederrors.ErrInvalidCode) {
+			responseReturn(w, http.StatusBadRequest, "invalid or expired code")
+			return
+		}
 		if errors.Is(err, sharederrors.ErrNotUniqueUsername) {
 			responseReturn(w, http.StatusForbidden, sharederrors.ErrNotUniqueUsername.Error())
 			return
