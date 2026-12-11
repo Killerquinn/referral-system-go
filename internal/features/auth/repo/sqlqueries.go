@@ -74,13 +74,53 @@ const (
 	SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = now(), locked_until = NULL
 	WHERE (auth_codes.locked_until IS NULL OR auth_codes.locked_until < now()) AND auth_codes.created_at < now() - interval '60 seconds'
 	`
-
 	//$1 - userID, $2 - purpose('email_verify', 'password_recovery')
 	selectCodeForUpdate = `
 	SELECT code_hash, expires_at, attempts, locked_until
 	FROM auth_codes
 	WHERE user_id = $1 AND purpose = $2
 	FOR UPDATE
+	`
+	//$1 - userID, $2 - purpose('email_verify', 'password_recovery')
+	deleteCode = `
+	DELETE FROM auth_codes WHERE user_id = $1 AND purpose = $2
+	`
+
+	//$1 - email, $2 - purpose('email_verify', 'password_recovery'), $3 - maxAttempts
+	processAttemptQuery = `
+	UPDATE auth_codes
+	SET attempts = attempts + 1,
+		expires_at = CASE WHEN attempts + 1 >= $3 THEN now() ELSE expires_at END,
+		locked_until = CASE WHEN attempts + 1 >= $3 THEN now() + interval '2 minutes' ELSE locked_until END
+	WHERE user_id = $1 AND purpose = $2
+	`
+	//$1 - email, $2 - code_hash, $3 - expires_at
+	signupCodeUpsert = `
+	INSERT INTO signup_codes(email, code_hash, expires_at)
+	VALUES ($1, $2, $3)
+	ON CONFLICT (email) DO UPDATE
+	SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = now(), locked_until = NULL
+	WHERE (signup_codes.locked_until IS NULL OR signup_codes.locked_until < now()) AND signup_codes.created_at < now() - interval '60 seconds'
+	`
+
+	selectSignupCodeForUpdate = `
+	SELECT code_hash, expires_at, attempts, locked_until
+	FROM signup_codes
+	WHERE email = $1
+	FOR UPDATE
+	`
+
+	deleteSignupCode = `
+	DELETE FROM signup_codes WHERE email = $1
+	`
+
+	//$1 - email, $2 - maxAttempts
+	processSignupAttemptQuery = `
+	UPDATE signup_codes
+	SET attempts = attempts + 1,
+		expires_at = CASE WHEN attempts + 1 >= $2 THEN now() ELSE expires_at END,
+		locked_until = CASE WHEN attempts + 1 >= $2 THEN now() + interval '2 minutes' ELSE locked_until END
+	WHERE email = $1
 	`
 
 	//$1 - userID, $2 - hashed_password
@@ -89,18 +129,17 @@ const (
 	SET hashed_password = $2 WHERE id = $1
 	`
 
-	//$1 - userID, $2 - purpose('email_verify', 'password_recovery')
-	deleteCode = `
-	DELETE FROM auth_codes WHERE user_id = $1 AND purpose = $2
-	`
-
-	//$1 - userID, $2 - purpose('email_verify', 'password_recovery'), $3 - maxAttempts
-	processAttemptQuery = `
-	UPDATE auth_codes
-	SET attempts = attempts + 1,
-		expires_at = CASE WHEN attempts + 1 >= $3 THEN now() ELSE expires_at END,
-		locked_until = CASE WHEN attempts + 1 >= $3 THEN now() + interval '2 minutes' ELSE locked_until END
-	WHERE user_id = $1 AND purpose = $2
+	createVerifiedUserQuery = `
+	INSERT INTO users(
+    username,
+    email,
+    hashed_password,
+	email_verified_at
+	) VALUES (
+	$1, $2, $3, now()
+	)
+	ON CONFLICT (username) DO NOTHING
+	RETURNING id
 	`
 
 	// AND ... IS NULL: verifying twice keeps the first timestamp

@@ -21,6 +21,9 @@ type Repository struct {
 	db *pgxpool.Pool
 }
 
+// errWrongCode stays inside the repo: callers outside only ever see ErrInvalidCode
+var errWrongCode = errors.New("wrong code")
+
 func New(db *pgxpool.Pool) *Repository {
 	return &Repository{
 		db: db,
@@ -147,6 +150,90 @@ func (r *Repository) IssueCode(ctx context.Context, userID, purpose, hexHash str
 	return nil
 }
 
+func (r *Repository) IssueSignUpCode(ctx context.Context, email, hexHash string, expiresAt time.Time) error {
+	const op = "internal/features/auth/repo UpsertCode"
+
+	res, err := r.db.Exec(ctx, signupCodeUpsert, email, hexHash, expiresAt)
+	if err != nil {
+		return fmt.Errorf("%s:%w", op, err)
+	}
+	if res.RowsAffected() < 1 {
+		return sharederrors.ErrCodeCooldown
+	}
+
+	return nil
+}
+
+func (r *Repository) CreateUserWithCode(ctx context.Context, username, email, codeHash string, passHash []byte, maxAttempts int) (string, error) {
+	const op = "internal/features/auth/repo CreateUserWithCode"
+
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return "", fmt.Errorf("%s:%w", op, err)
+	}
+	defer tx.Rollback(ctx)
+
+	// 1. selectSignupCodeForUpdate: нет строки, заблокирован или истёк -> ErrInvalidCode
+	// 2. хеш не совпал: processSignupAttemptQuery, COMMIT, вернуть ErrInvalidCode
+	// 3. createVerifiedUserQuery, Scan(&id)
+	// 4. deleteSignupCode
+	// 5. COMMIT, вернуть id
+
+	var (
+		foundCodeHash string
+		foundAttempts int
+		expiresAt     time.Time
+		lockedUntil   *time.Time
+		id            string
+	)
+	now := time.Now()
+
+	if err := tx.QueryRow(ctx, selectSignupCodeForUpdate, email).Scan(&foundCodeHash, &expiresAt, &foundAttempts, &lockedUntil); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", sharederrors.ErrInvalidCode
+		}
+		return "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	if lockedUntil != nil && lockedUntil.After(now) {
+		return "", sharederrors.ErrInvalidCode
+	}
+
+	if !expiresAt.After(now) {
+		return "", sharederrors.ErrInvalidCode
+	}
+
+	if !hmac.Equal([]byte(foundCodeHash), []byte(codeHash)) {
+		if _, err := tx.Exec(ctx, processSignupAttemptQuery, email, maxAttempts); err != nil {
+			return "", fmt.Errorf("%s:%w", op, err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return "", fmt.Errorf("%s:%w", op, err)
+		}
+		return "", sharederrors.ErrInvalidCode
+	}
+
+	if err := tx.QueryRow(ctx, createVerifiedUserQuery, username, email, passHash).Scan(&id); err != nil {
+		if pgerr, ok := err.(*pgconn.PgError); ok && pgerr.Code == "23505" {
+			return "", sharederrors.ErrUserAlreadyRegistered
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", sharederrors.ErrNotUniqueUsername
+		}
+		return "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	if _, err := tx.Exec(ctx, deleteSignupCode, email); err != nil {
+		return "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	return id, nil
+}
+
 func (r *Repository) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 	const op = "internal/features/auth/repo DeleteExpiredSessions"
 
@@ -157,9 +244,6 @@ func (r *Repository) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 
 	return res.RowsAffected(), nil
 }
-
-// errWrongCode stays inside the repo: callers outside only ever see ErrInvalidCode
-var errWrongCode = errors.New("wrong code")
 
 // checkCodeTx is the shared part of "use a code": lock the row, check it, count a wrong guess.
 // Must run inside the caller's transaction (the FOR UPDATE lock lives until its COMMIT / ROLLBACK).
