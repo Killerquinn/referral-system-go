@@ -6,7 +6,7 @@ CREATE TABLE users(
     email VARCHAR(255) NOT NULL UNIQUE,
     hashed_password VARCHAR(255) NOT NULL,
     own_referral_key VARCHAR(255) UNIQUE,
-    referred_by_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    referred_by_id UUID REFERENCES users(id) ON DELETE SET NULL, --TODO: remove duplicate that already exist in referrals, make referral_owner UNIQUE, rewrite sql queries
     last_time_ref_used TIMESTAMPTZ,
     is_blocked BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
