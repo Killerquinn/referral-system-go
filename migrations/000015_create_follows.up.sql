@@ -1,7 +1,7 @@
 CREATE TABLE follows(
     author_id UUID REFERENCES users(id) ON DELETE CASCADE,
     reader_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    followed_at TIMESTAMPTZ DEFAULT NOW(),
+    followed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (author_id, reader_id),
     CHECK (reader_id <> author_id)
 );
