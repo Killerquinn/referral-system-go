@@ -219,16 +219,6 @@ const (
 	WHERE username = $1
 	`
 
-	// $1 user_id — current referrer of the user (NULLs if not referred)
-	SelectCurrentReferrer = `
-	SELECT
-		ref.id,
-		COALESCE(ref.is_blocked, FALSE)
-	FROM users u
-	LEFT JOIN users ref ON ref.id = u.referred_by_id
-	WHERE u.id = $1
-	`
-
 	//   /= = = = = = = = = = = = = = = = = = = =/  post_embeds  /= = = = = = = = = = = = = = = = = = = =/
 
 	// $1 - postID, $2 - provider(s), $3 - external_id(s)

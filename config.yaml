@@ -49,7 +49,7 @@ code:
   verify_ttl: 24h
 
 options:
-  baseurl: "http://myapp.com"
+  baseurl: "https://otta.fans"
   frontend_url: "http://localhost:5173"
 
 mail:

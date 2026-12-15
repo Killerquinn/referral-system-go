@@ -304,20 +304,12 @@ func (ph *PostHandler) Feed(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := ph.pService.Feed(r.Context(), userID, params)
 	if err != nil {
-		if errors.Is(err, sharederrors.ErrUserIsNotReferredYet) {
-			responseReturn(w, http.StatusNotFound, dto.PostListResponse{Items: []dto.PostItem{}, Message: "you are not referred yet"})
-			return
-		}
 		if errors.Is(err, sharederrors.ErrInvalidCursorFormat) {
 			responseReturn(w, http.StatusBadRequest, dto.PostListResponse{Items: []dto.PostItem{}, Message: "invalid cursor format"})
 			return
 		}
 		if errors.Is(err, sharederrors.ErrInvalidCursorTime) {
 			responseReturn(w, http.StatusBadRequest, dto.PostListResponse{Items: []dto.PostItem{}, Message: "invalid time of cursor"})
-			return
-		}
-		if errors.Is(err, sharederrors.ErrUserIsBanned) {
-			responseReturn(w, http.StatusForbidden, dto.PostListResponse{Items: []dto.PostItem{}, Message: "referrer is banned"})
 			return
 		}
 		responseReturn(w, http.StatusInternalServerError, dto.PostListResponse{Items: []dto.PostItem{}, Message: "internal server error"})

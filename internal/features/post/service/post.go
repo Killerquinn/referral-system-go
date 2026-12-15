@@ -389,10 +389,8 @@ func (ps *PostService) DeletePost(ctx context.Context, authorID, postID string) 
 	return nil
 }
 
-// Feed returns posts of the caller's current referrer.
 func (ps *PostService) Feed(ctx context.Context, callerID string, params dto.PostListParams) (*dto.PostListResponse, error) {
 	const op = "internal/features/post/service Feed"
-	// TODO: no referrer -> sharederrors.ErrUserIsNotReferredYet
 
 	log := ps.log.With(
 		zap.String("op", op),
@@ -438,12 +436,6 @@ func (ps *PostService) Feed(ctx context.Context, callerID string, params dto.Pos
 
 	entities, err = ps.storage.GetFeed(ctx, callerID, cursorTime, cursorID, params.Limit+1)
 	if err != nil {
-		if errors.Is(err, sharederrors.ErrUserIsNotReferredYet) {
-			return nil, err
-		}
-		if errors.Is(err, sharederrors.ErrUserIsBanned) {
-			return nil, err
-		}
 		log.Error("err", zap.Error(err))
 
 		return nil, fmt.Errorf("%s:%w", op, err)
