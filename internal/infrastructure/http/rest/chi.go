@@ -15,6 +15,8 @@ import (
 	authhttphandler "github.com/killerquinn/referral-system-go/internal/features/auth/http-handler"
 	httphandler "github.com/killerquinn/referral-system-go/internal/features/auth/http-handler"
 	authservice "github.com/killerquinn/referral-system-go/internal/features/auth/service"
+	followhttphandler "github.com/killerquinn/referral-system-go/internal/features/follow/http"
+	followservice "github.com/killerquinn/referral-system-go/internal/features/follow/service"
 	pagehttphandler "github.com/killerquinn/referral-system-go/internal/features/page/http"
 	pageservice "github.com/killerquinn/referral-system-go/internal/features/page/service"
 	posthttphandler "github.com/killerquinn/referral-system-go/internal/features/post/http"
@@ -36,7 +38,7 @@ type App struct {
 	port   string
 }
 
-func NewApp(log *zap.Logger, cfg *config.Config, auth *authservice.Auth, user *userservice.Uservice, referral *referralservice.RefService, ps *postservice.PostService, us *uploadservice.UploadService, pgs *pageservice.PageService) *App {
+func NewApp(log *zap.Logger, cfg *config.Config, auth *authservice.Auth, user *userservice.Uservice, referral *referralservice.RefService, ps *postservice.PostService, us *uploadservice.UploadService, pgs *pageservice.PageService, fs *followservice.FollowService) *App {
 	r := chi.NewRouter()
 
 	log.Info("adding middleware")
@@ -77,6 +79,7 @@ func NewApp(log *zap.Logger, cfg *config.Config, auth *authservice.Auth, user *u
 	newPostHandler := posthttphandler.NewPostHandler(ps)
 	newUploadHandler := uploadhttphandler.NewUploadHandler(us)
 	newPageHandler := pagehttphandler.NewPageHandler(pgs)
+	newFollowHandler := followhttphandler.NewFollowHandler(fs)
 	viewLimiter := localmdw.NewRateLimiter(rate.Every(3*time.Second), 20, 10*time.Minute)
 
 	// public: token optional, never 401 (anonymous visitors see published pages)
@@ -123,6 +126,13 @@ func NewApp(log *zap.Logger, cfg *config.Config, auth *authservice.Auth, user *u
 		r.Get("/api/v1/posts/{postID}", newPostHandler.GetPost)
 		r.Put("/api/v1/posts/{postID}", newPostHandler.UpdatePost)
 		r.Delete("/api/v1/posts/{postID}", newPostHandler.DeletePost)
+		//follow
+		r.Post("/api/v1/follows", newFollowHandler.Follow)
+		r.Get("/api/v1/follows", newFollowHandler.ListFollowing)
+		r.Get("/api/v1/follows/{username}", newFollowHandler.Status)
+		r.Delete("/api/v1/follows/{username}", newFollowHandler.Unfollow)
+		r.Get("/api/v1/followers", newFollowHandler.ListFollowers)
+		r.Delete("/api/v1/followers/{username}", newFollowHandler.RemoveFollower)
 		//upload (static "quota" wins over {uploadID} in chi)
 		r.Post("/api/v1/uploads", newUploadHandler.InitUpload)
 		r.Get("/api/v1/uploads/quota", newUploadHandler.GetQuota)

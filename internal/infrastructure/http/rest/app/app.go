@@ -8,6 +8,8 @@ import (
 	"github.com/killerquinn/referral-system-go/internal/config"
 	authrepopackage "github.com/killerquinn/referral-system-go/internal/features/auth/repo"
 	authservice "github.com/killerquinn/referral-system-go/internal/features/auth/service"
+	followrepopackage "github.com/killerquinn/referral-system-go/internal/features/follow/repo"
+	followservice "github.com/killerquinn/referral-system-go/internal/features/follow/service"
 	pagerepopackage "github.com/killerquinn/referral-system-go/internal/features/page/repo"
 	pageservice "github.com/killerquinn/referral-system-go/internal/features/page/service"
 	postrepopackage "github.com/killerquinn/referral-system-go/internal/features/post/repo"
@@ -138,6 +140,16 @@ func New(logger *zap.Logger, pool *pgxpool.Pool, storage *r2.Client, port int, t
 		uploadService, // deletes files removed from a post / of a deleted post
 	)
 
+	//FOLLOW INTERFACES
+
+	followrepo := followrepopackage.New(pool)
+
+	followService := followservice.New(
+		logger,
+		cfg.Options.BaseUrl,
+		followrepo,
+	)
+
 	//PAGE INTERFACES
 
 	pagerepo := pagerepopackage.New(pool)
@@ -167,7 +179,7 @@ func New(logger *zap.Logger, pool *pgxpool.Pool, storage *r2.Client, port int, t
 		jobs.SetMailer(mailer.NewLogMailer(logger))
 	}
 
-	app := rest.NewApp(logger, cfg, authService, userService, referralService, postservice, uploadService, pageService)
+	app := rest.NewApp(logger, cfg, authService, userService, referralService, postservice, uploadService, pageService, followService)
 
 	return &App{
 		RestServer: app,

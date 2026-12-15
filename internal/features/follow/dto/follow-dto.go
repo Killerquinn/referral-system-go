@@ -3,13 +3,17 @@ package dto
 import "time"
 
 type (
-	// FollowRequest is the body of follow / unfollow: the author is picked by username.
+	// FollowRequest is the body of follow: the author is picked by username.
 	FollowRequest struct {
 		Username string `json:"username"`
 	}
 	FollowResponse struct {
 		Following bool   `json:"following"`
 		Message   string `json:"message"`
+	}
+
+	RemoveFollowerResponse struct {
+		Message string `json:"message"`
 	}
 
 	// FollowStatusResponse answers "am I following this author" (for the button on their page)
