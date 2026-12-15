@@ -25,8 +25,8 @@ func New(db *pgxpool.Pool) *Repository {
 func (r *Repository) CheckReferralByUsername(ctx context.Context, username string) (referrersusername string, referredSince time.Time, err error) {
 	const op = "/referral-system-go/internal/features/referral/repo"
 
-	var referrerUserID string
-	var lastTimeReferred time.Time
+	var referrerUserID *string
+	var lastTimeReferred *time.Time
 
 	if err := r.db.QueryRow(ctx, FindReferrerByReferralUsername, username).Scan(&referrerUserID, &lastTimeReferred); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -37,14 +37,18 @@ func (r *Repository) CheckReferralByUsername(ctx context.Context, username strin
 		return "", time.Time{}, fmt.Errorf("%s:%w", op, err)
 	}
 
+	if referrerUserID == nil || lastTimeReferred == nil {
+		return "", time.Time{}, sharederrors.ErrUserIsNotReferredYet
+	}
+
 	var referrerUsername string
 
-	if err := r.db.QueryRow(ctx, GetReferrerByUserID, referrerUserID).Scan(&referrerUsername); err != nil {
+	if err := r.db.QueryRow(ctx, GetReferrerByUserID, *referrerUserID).Scan(&referrerUsername); err != nil {
 
 		return "", time.Time{}, fmt.Errorf("%s:%w", op, err)
 	}
 
-	return referrerUsername, lastTimeReferred, nil
+	return referrerUsername, *lastTimeReferred, nil
 }
 
 func (r *Repository) GetReferralsByRefferersUsername(ctx context.Context, username string, cursor *time.Time, lastID *string, limit int) (entities []dto.ReferralItem, err error) {

@@ -56,6 +56,10 @@ func (rfs *RefService) WhoseReferralUserIs(ctx context.Context, username string)
 
 			return "", "", time.Time{}, sharederrors.ErrUserNotFound
 		}
+		if errors.Is(err, sharederrors.ErrUserIsNotReferredYet) {
+
+			return "", "", time.Time{}, sharederrors.ErrUserIsNotReferredYet
+		}
 		log.Error("err:", zap.Error(err))
 
 		return "", "", time.Time{}, fmt.Errorf("%s%w", op, err)
