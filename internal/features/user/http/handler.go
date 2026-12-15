@@ -195,7 +195,7 @@ func (uh *UserHandler) DeleteUsersAccount(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := uh.uService.DeleteAccount(r.Context(), userID, req.Password); err != nil {
-		if errors.Is(err, ErrInvalidCreds) {
+		if errors.Is(err, sharederrors.ErrInvalidCreds) {
 			responseReturn(w, http.StatusBadRequest, dto.DeleteAccountResponse{Message: "invalid credentials"})
 			return
 		}

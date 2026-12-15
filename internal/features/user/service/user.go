@@ -100,7 +100,7 @@ func (u *Uservice) CompareAndChangePassword(ctx context.Context, userID string, 
 	}
 
 	if err := bcrypt.CompareHashAndPassword(oldpass, []byte(oldPassword)); err != nil {
-		return fmt.Errorf("Invalid credentials")
+		return sharederrors.ErrInvalidCreds
 	}
 
 	hashedNewPass, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
