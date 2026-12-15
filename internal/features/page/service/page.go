@@ -83,6 +83,7 @@ var (
 	allowedFonts           = map[string]struct{}{"inter": {}, "jetbrains_mono": {}, "space_grotesk": {}, "playfair": {}}
 	allowedLayouts         = map[string]struct{}{"default": {}, "classic": {}, "minimal": {}}
 	allowedLinkStyles      = map[string]struct{}{"buttons": {}, "connections": {}, "icons": {}}
+	allowedButtonActions   = map[string]struct{}{"join": {}, "follow": {}}
 	allowedLinkTypes       = map[string]struct{}{"telegram": {}, "discord": {}, "youtube": {}, "twitch": {}, "tiktok": {}, "instagram": {}, "github": {}, "website": {}}
 	// later: "tiers" (after the tier feature), "giveaway" (after giveaways get an API)
 	allowedBlocks = map[string]struct{}{"referral_button": {}, "referral_counter": {}, "view_counter": {}, "recent_posts": {}}
@@ -149,6 +150,7 @@ func defaultSettings() dto.PageSettings {
 			{Type: "view_counter", Enabled: true},
 			{Type: "recent_posts", Enabled: false},
 		},
+		ButtonAction: "join",
 	}
 }
 
@@ -277,6 +279,13 @@ func validateSettings(s *dto.PageSettings) error {
 		if *s.MusicVolume < 0 || *s.MusicVolume > 100 {
 			return invalidSettings("music volume must be 0 to 100")
 		}
+	}
+
+	if s.ButtonAction == "" {
+		s.ButtonAction = "join"
+	}
+	if _, ok := allowedButtonActions[s.ButtonAction]; !ok {
+		return invalidSettings("unknown button action %q", s.ButtonAction)
 	}
 	return nil
 }
