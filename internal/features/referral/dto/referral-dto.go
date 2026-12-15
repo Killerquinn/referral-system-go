@@ -31,11 +31,6 @@ type (
 		UserURL       string    `json:"winner_user_url" `
 		ReferralSince time.Time `json:"winner_referral_since" db:"joined_at"`
 	}
-	CurrentReferralListRequest struct {
-		Identifier string `json:"indentifier"`
-		Limit      int    `json:"limit"`
-		Cursor     string `json:"cursor"`
-	}
 
 	ReferralListParams struct {
 		Limit  int    `json:"limit"`

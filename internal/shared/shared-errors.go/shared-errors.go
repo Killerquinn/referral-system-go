@@ -50,7 +50,6 @@ var (
 	ErrTooManyEmbeds                     = errors.New("too many embeds")
 	ErrCodeCooldown                      = errors.New("code cooldown not passed yet")
 	ErrInvalidCode                       = errors.New("invalid code")
-	ErrEmailAlreadyVerified              = errors.New("email is already verified")
 	ErrSelfFollow                        = errors.New("you can't follow yourself")
 	ErrNotFollowing                      = errors.New("you are not following this author")
 	ErrNotFollower                       = errors.New("this user is not following you")

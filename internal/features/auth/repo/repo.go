@@ -67,26 +67,6 @@ func (r *Repository) UserExists(ctx context.Context, email string) error { //To-
 	return nil
 }
 
-func (r *Repository) SaveNewUser(ctx context.Context, username string, email string, password []byte) (uid string, err error) {
-	const op = "internal/features/auth/repo SaveNewUser"
-
-	var id string
-
-	err = r.db.QueryRow(ctx, createUserQuery, username, email, password).Scan(&id)
-	if err != nil {
-		if pgerr, ok := err.(*pgconn.PgError); ok && pgerr.Code == "23505" {
-			return "", sharederrors.ErrUserAlreadyRegistered
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", sharederrors.ErrNotUniqueUsername
-		}
-		return "", fmt.Errorf("%s:%w", op, err)
-	}
-
-	return id, nil
-
-}
-
 func (r *Repository) CreateSession(ctx context.Context, userID uuid.UUID, hashedRefreshToken string, userAgent string, clientIP string, expiresAt time.Time) (refreshToken []byte, err error) {
 	const op = "internal/features/auth/repo CreateSession"
 
@@ -328,33 +308,4 @@ func (r *Repository) ResetPasswordWithCode(ctx context.Context, userID, purpose,
 		return fmt.Errorf("%s:%w", op, err)
 	}
 	return err
-}
-
-func (r *Repository) VerifyEmailWithCode(ctx context.Context, userID, purpose, codeHash string, maxAttempts int) error {
-	const op = "internal/features/auth/repo VerifyEmailWithCode"
-
-	err := r.useCode(ctx, userID, purpose, codeHash, maxAttempts, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, markEmailVerified, userID)
-		return err
-	})
-	if err != nil && !errors.Is(err, sharederrors.ErrInvalidCode) {
-		return fmt.Errorf("%s:%w", op, err)
-	}
-	return err
-}
-
-// EmailStatus is for the "send verification code" step: the service only has the user id (from the JWT)
-// and needs the address to mail to, plus whether it's already verified.
-func (r *Repository) EmailStatus(ctx context.Context, userID string) (email string, verified bool, err error) {
-	const op = "internal/features/auth/repo EmailStatus"
-
-	var verifiedAt *time.Time
-	if err := r.db.QueryRow(ctx, selectEmailStatus, userID).Scan(&email, &verifiedAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", false, sharederrors.ErrUserNotFound
-		}
-		return "", false, fmt.Errorf("%s:%w", op, err)
-	}
-
-	return email, verifiedAt != nil, nil
 }

@@ -31,18 +31,6 @@ const (
 	FROM users WHERE email = $1
 	`
 
-	createUserQuery = `
-	INSERT INTO users(
-    username,
-    email,
-    hashed_password
-	) VALUES (
-	$1, $2, $3
-	)
-	ON CONFLICT (username) DO NOTHING
-	RETURNING id
-	`
-
 	postSession = `
 	INSERT INTO user_sessions ( 
     user_id, 
@@ -66,7 +54,7 @@ const (
 	WHERE expires_at < now()
 	`
 
-	//$1 - userID, $2 - purpose('email_verify', 'password_recovery'), $3 - code_hash $4 - expires_at
+	//$1 - userID, $2 - purpose('password_recovery'), $3 - code_hash $4 - expires_at
 	codeUpsert = `
 	INSERT INTO auth_codes(user_id, purpose, code_hash, expires_at)
 	VALUES ($1, $2, $3, $4)
@@ -74,19 +62,19 @@ const (
 	SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = now(), locked_until = NULL
 	WHERE (auth_codes.locked_until IS NULL OR auth_codes.locked_until < now()) AND auth_codes.created_at < now() - interval '60 seconds'
 	`
-	//$1 - userID, $2 - purpose('email_verify', 'password_recovery')
+	//$1 - userID, $2 - purpose('password_recovery')
 	selectCodeForUpdate = `
 	SELECT code_hash, expires_at, attempts, locked_until
 	FROM auth_codes
 	WHERE user_id = $1 AND purpose = $2
 	FOR UPDATE
 	`
-	//$1 - userID, $2 - purpose('email_verify', 'password_recovery')
+	//$1 - userID, $2 - purpose('password_recovery')
 	deleteCode = `
 	DELETE FROM auth_codes WHERE user_id = $1 AND purpose = $2
 	`
 
-	//$1 - email, $2 - purpose('email_verify', 'password_recovery'), $3 - maxAttempts
+	//$1 - email, $2 - purpose('password_recovery'), $3 - maxAttempts
 	processAttemptQuery = `
 	UPDATE auth_codes
 	SET attempts = attempts + 1,
@@ -140,15 +128,5 @@ const (
 	)
 	ON CONFLICT (username) DO NOTHING
 	RETURNING id
-	`
-
-	// AND ... IS NULL: verifying twice keeps the first timestamp
-	markEmailVerified = `
-	UPDATE users SET email_verified_at = now()
-	WHERE id = $1 AND email_verified_at IS NULL
-	`
-
-	selectEmailStatus = `
-	SELECT email, email_verified_at FROM users WHERE id = $1
 	`
 )

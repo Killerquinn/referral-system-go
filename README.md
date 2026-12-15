@@ -131,9 +131,9 @@ All bodies are JSON. Protected routes need `Authorization: Bearer <access token>
 | Area | Routes |
 |---|---|
 | Health | `GET /health` |
-| Auth | `POST /auth/register/code`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email/send`, `/auth/verify-email` |
+| Auth | `POST /auth/register/code`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/forgot-password`, `/auth/reset-password` |
 | User | `GET /user`, `GET /user/{identifier}`, `PUT /user/changepassword`, `PUT /user/changereferrer`, `PUT /user/avatar`, `POST /user/createkey`, `POST /user/deleteaccount` |
-| Referrals | `GET /api/v1/referrals[/{identifier}]`, `GET /api/v1/referral-stats`, `GET /api/v1/referralinfo/{identifier}`, `POST /api/v1/referrals/draw` |
+| Referrals | `GET /api/v1/referrals`, `GET /api/v1/referral-stats`, `GET /api/v1/referralinfo/{identifier}`, `POST /api/v1/referrals/draw` |
 | Posts | `POST /api/v1/posts`, `GET /api/v1/posts/feed`, `GET /api/v1/posts/user[/{identifier}]`, `GET/PUT/DELETE /api/v1/posts/{postID}` |
 | Uploads | `POST /api/v1/uploads`, `GET /api/v1/uploads/quota`, `POST /api/v1/uploads/{uploadID}/complete`, `GET/DELETE /api/v1/uploads/{uploadID}` |
 | Pages | `GET /api/v1/pages/{slug}` and `POST /api/v1/pages/{slug}/view` (public), `GET/PUT /api/v1/pages/me`, `POST /api/v1/pages`, `PUT /api/v1/pages/me/slug`, `GET /api/v1/pages/slug-available?slug=` |

@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/killerquinn/referral-system-go/internal/features/referral/dto"
 	httpfeatures "github.com/killerquinn/referral-system-go/internal/infrastructure/pkg/http-features"
 	"github.com/killerquinn/referral-system-go/internal/infrastructure/pkg/jwtcontext"
@@ -51,55 +49,26 @@ const (
 func (rh *ReferralHandler) CurrentReferralList(w http.ResponseWriter, r *http.Request) { // cursor based pagination
 	const op = "referral-system-go/internal/features/referral/http/handler.go - CurrentReferralList"
 
-	var targetID string
-
-	userID, ok := r.Context().Value(jwtcontext.UserIDKey).(string) //use it in case if identifier is empty
+	userID, ok := r.Context().Value(jwtcontext.UserIDKey).(string)
 	if !ok {
 		responseReturn(w, http.StatusUnauthorized, dto.CurrentReferralListResponse{Items: []dto.ReferralItem{}, NextCursor: nil, HasMore: false, Message: "cannot check referrals: unauthorized"})
 		return
 	}
 
-	identifier := chi.URLParam(r, "identifier")
 	cursor := r.URL.Query().Get("cursor")
 	limitStr := r.URL.Query().Get("limit")
 
 	parsedLimit := parseLimit(limitStr)
 
-	preparedIdentifier := strings.TrimSpace(identifier)
-
-	if preparedIdentifier == "" {
-		targetID = userID
-	} else {
-		_, err := uuid.Parse(preparedIdentifier)
-		if err == nil {
-			targetID = userID //not allowing user to find someone by userID
-		} else {
-			if !httpfeatures.ValidUsernameLength(preparedIdentifier) {
-				responseReturn(w, http.StatusBadRequest, dto.CurrentReferralListResponse{Items: []dto.ReferralItem{}, NextCursor: nil, HasMore: false, Message: fmt.Sprintf("username must be %d-%d characters long", httpfeatures.UsernameMinLen, httpfeatures.UsernameMaxLen)})
-				return
-			}
-			targetID = preparedIdentifier
-		}
-	}
-
-	req := dto.CurrentReferralListRequest{
-		Identifier: targetID,
-		Cursor:     cursor,
-		Limit:      parsedLimit,
-	}
 	params := dto.ReferralListParams{
-		Limit:  req.Limit,
-		Cursor: req.Cursor,
+		Limit:  parsedLimit,
+		Cursor: cursor,
 	}
 
-	resp, err := rh.rService.CheckCurrentReferralList(r.Context(), req.Identifier, params)
+	resp, err := rh.rService.CheckCurrentReferralList(r.Context(), userID, params)
 	if err != nil {
 		if errors.Is(err, sharederrors.ErrUserNotFound) {
 			responseReturn(w, http.StatusNotFound, dto.CurrentReferralListResponse{Items: []dto.ReferralItem{}, NextCursor: nil, HasMore: false, Message: "user with this username doesnt exist"})
-			return
-		}
-		if errors.Is(err, sharederrors.ErrUserIsBanned) {
-			responseReturn(w, http.StatusForbidden, dto.CurrentReferralListResponse{Items: []dto.ReferralItem{}, NextCursor: nil, HasMore: false, Message: "Error user is banned. Any interactions with this user unavaible now"})
 			return
 		}
 		if errors.Is(err, sharederrors.ErrUserDoesntHaveReferralsYet) {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/killerquinn/referral-system-go/internal/features/referral/dto"
 	httpfeatures "github.com/killerquinn/referral-system-go/internal/infrastructure/pkg/http-features"
 	randfeatures "github.com/killerquinn/referral-system-go/internal/infrastructure/pkg/rand-features"
@@ -23,7 +22,6 @@ type RefService struct {
 
 type referralCheck interface {
 	CheckReferralByUsername(ctx context.Context, username string) (referrerusername string, referredSince time.Time, err error)
-	GetReferralsByRefferersUsername(ctx context.Context, username string, cursor *time.Time, lastID *string, limit int) (entities []dto.ReferralItem, err error)
 	GetReferralsByOwnUserID(ctx context.Context, username string, cursor *time.Time, lastID *string, limit int) (entities []dto.ReferralItem, err error)
 	GetActualQuantityOfReferrers(ctx context.Context, userid string, startFrom *time.Time, endUntil *time.Time, verifiedOnly bool) (int, error)
 	GetWinners(ctx context.Context, offsets []int, sponsorID string, startFrom *time.Time, endUntil *time.Time, verifiedOnly bool) ([]dto.WinnersDTO, error)
@@ -109,21 +107,11 @@ func (rfs *RefService) CheckCurrentReferralList(ctx context.Context, referrerID 
 		cursorID = &parsedID
 	}
 
-	switch _, parseErr := uuid.Parse(referrerID); parseErr {
-	case nil:
-		log.Info("user tries to check his own referrals")
-		entities, err = rfs.refCheck.GetReferralsByOwnUserID(ctx, referrerID, cursorTime, cursorID, params.Limit+1)
-	default:
-		log.Info("user tries to check other referrals by username referrals")
-		entities, err = rfs.refCheck.GetReferralsByRefferersUsername(ctx, referrerID, cursorTime, cursorID, params.Limit+1)
-	}
-
+	entities, err = rfs.refCheck.GetReferralsByOwnUserID(ctx, referrerID, cursorTime, cursorID, params.Limit+1)
 	if err != nil {
 		switch {
 		case errors.Is(err, sharederrors.ErrUserNotFound):
 			return nil, sharederrors.ErrUserNotFound
-		case errors.Is(err, sharederrors.ErrUserIsBanned):
-			return nil, sharederrors.ErrUserIsBanned
 		case errors.Is(err, sharederrors.ErrUserDoesntHaveReferralsYet):
 			return nil, sharederrors.ErrUserDoesntHaveReferralsYet
 
