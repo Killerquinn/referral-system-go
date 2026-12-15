@@ -31,7 +31,7 @@ type pageStorage interface {
 	IsUploadAttachable(ctx context.Context, uploadID, ownerID, purpose string) (bool, error)
 
 	// block data (read-only, the page module doesn't call other features' services)
-	CountReferrals(ctx context.Context, authorID string) (int, error)
+	CountFollowers(ctx context.Context, authorID string) (int, error)
 	GetRecentPostPreviews(ctx context.Context, authorID string, limit int) ([]dto.PostPreview, error)
 	// sharederrors.ErrUserNotFound -> the viewer was deleted, treat as anonymous
 	GetViewerContext(ctx context.Context, viewerID, authorID string) (dto.ViewerContext, error)
@@ -357,12 +357,12 @@ func (ps *PageService) GetPublicPage(ctx context.Context, viewerID, slug string)
 	}
 
 	if blockEnabled(item.Settings, "referral_counter") {
-		n, err := ps.storage.CountReferrals(ctx, row.UserID)
+		n, err := ps.storage.CountFollowers(ctx, row.UserID)
 		if err != nil {
-			log.Error("count referrals failed", zap.Error(err))
+			log.Error("count followers failed", zap.Error(err))
 			return nil, fmt.Errorf("%s:%w", op, err)
 		}
-		page.ReferralCount = &n
+		page.FollowerCount = &n
 	}
 
 	if blockEnabled(item.Settings, "view_counter") {

@@ -67,8 +67,8 @@ var (
 		WHERE id = $1 AND owner_id = $2 AND purpose = $3 AND status = 'ready' AND bucket = 'public'
 	)`
 
-	// $1 author_id — current referrals only (users.referred_by_id), not the history in referrals
-	CountReferralsOfAuthor = `SELECT COUNT(*) FROM users WHERE referred_by_id = $1`
+	// $1 author_id
+	CountFollowersOfAuthor = `SELECT COUNT(*) FROM follows WHERE author_id = $1`
 
 	// $1 author_id, $2 limit
 	SelectRecentPostPreviews = `

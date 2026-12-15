@@ -133,7 +133,7 @@ type (
 		Music           *media.File `json:"music,omitempty"`
 
 		// block data, nil when the block is disabled
-		ReferralCount *int          `json:"referral_count,omitempty"` // number only, never who
+		FollowerCount *int          `json:"follower_count,omitempty"` // number only, never who
 		ViewCount     *int          `json:"view_count,omitempty"`     // unique visitors, all time
 		RecentPosts   []PostPreview `json:"recent_posts,omitempty"`   // titles + dates only
 

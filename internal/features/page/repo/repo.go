@@ -146,11 +146,11 @@ func (r *Repository) IsUploadAttachable(ctx context.Context, uploadID, ownerID, 
 	return ok, nil
 }
 
-func (r *Repository) CountReferrals(ctx context.Context, authorID string) (int, error) {
-	const op = "internal/features/page/repo CountReferrals"
+func (r *Repository) CountFollowers(ctx context.Context, authorID string) (int, error) {
+	const op = "internal/features/page/repo CountFollowers"
 
 	var n int
-	if err := r.db.QueryRow(ctx, CountReferralsOfAuthor, authorID).Scan(&n); err != nil {
+	if err := r.db.QueryRow(ctx, CountFollowersOfAuthor, authorID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("%s:%w", op, err)
 	}
 	return n, nil
