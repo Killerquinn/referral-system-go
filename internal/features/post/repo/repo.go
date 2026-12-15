@@ -333,28 +333,11 @@ func (r *Repository) CanReadPostsOf(ctx context.Context, readerID, authorUsernam
 	return canRead, nil
 }
 
-// GetFeed returns posts of the caller's current referrer (users.referred_by_id).
+// GetFeed returns posts of the caller's selected author
 func (r *Repository) GetFeed(ctx context.Context, callerID string, cursor *time.Time, lastPostID *string, limit int) ([]dto.PostItem, error) {
 	const op = "internal/features/post/repo GetFeed"
 
-	var (
-		referrerID *string
-		banned     bool
-	)
-	if err := r.db.QueryRow(ctx, SelectCurrentReferrer, callerID).Scan(&referrerID, &banned); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, sharederrors.ErrUserNotFound
-		}
-		return nil, fmt.Errorf("%s:%w", op, err)
-	}
-	if referrerID == nil {
-		return nil, sharederrors.ErrUserIsNotReferredYet
-	}
-	if banned {
-		return nil, sharederrors.ErrUserIsBanned
-	}
-
-	items, err := r.queryPosts(ctx, SelectPostsByAuthorID, *referrerID, cursor, lastPostID, limit)
+	items, err := r.queryPosts(ctx, SelectFeedPosts, callerID, cursor, lastPostID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("%s:%w", op, err)
 	}

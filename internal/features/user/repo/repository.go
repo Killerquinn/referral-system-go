@@ -144,6 +144,11 @@ func (r *Repository) ChangeCurrentReferrer(ctx context.Context, userID uuid.UUID
 		return fmt.Errorf("%s:%s", op, "nothing changed")
 	}
 
+	_, err = tx.Exec(ctx, UpdateFollows, userID, referrerID)
+	if err != nil {
+		return fmt.Errorf("%s:%w", op, err)
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("%s:%w", op, err)
 	}

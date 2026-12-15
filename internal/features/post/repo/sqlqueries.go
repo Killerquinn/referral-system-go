@@ -136,6 +136,33 @@ const (
 	LIMIT $4
 	`
 
+	SelectFeedPosts = `
+	SELECT
+		p.id,
+		p.author_id,
+		u.username AS author_username,
+		av.media_type AS author_avatar_type,
+		av.storage_key AS author_avatar_key,
+		av.variants->>'thumb' AS author_avatar_thumb,
+		av.blurhash AS author_avatar_blurhash,
+		p.title,
+		p.body,
+		p.created_at,
+		p.updated_at
+	FROM posts p
+	JOIN users u ON u.id = p.author_id
+	JOIN follows f ON f.author_id = p.author_id
+	LEFT JOIN uploads av ON av.id = u.avatar_upload_id AND av.status = 'ready' AND av.bucket = 'public'
+	WHERE f.reader_id = $1
+	  AND (
+		$2::timestamptz IS NULL
+		OR (p.created_at, p.id) < ($2::timestamptz, $3::uuid)
+	  )
+	  AND u.is_blocked IS NOT TRUE
+	ORDER BY p.created_at DESC, p.id DESC
+	LIMIT $4
+	`
+
 	// $1 author username, $2 cursor created_at (nullable), $3 cursor id (nullable), $4 limit
 	SelectPostsByAuthorUsername = `
 	SELECT
@@ -167,13 +194,20 @@ const (
 	CanReadPostsOf = `
 	SELECT
 		a.id = $1::uuid
-		OR a.referred_by_id = $1::uuid
 		OR EXISTS (
 			SELECT 1
 			FROM users r
 			WHERE r.id = $1::uuid
 			  AND r.referred_by_id = a.id
-		) AS can_read
+		)
+		OR EXISTS(
+			SELECT 1
+			FROM follows f
+			WHERE f.reader_id = $1::uuid
+			AND f.author_id = a.id
+		)
+		OR COALESCE(a.referred_by_id = $1::uuid, FALSE)
+		AS can_read
 	FROM users a
 	WHERE a.username = $2
 	`

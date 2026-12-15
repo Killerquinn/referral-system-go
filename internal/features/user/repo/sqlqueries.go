@@ -67,6 +67,12 @@ const (
 	DO UPDATE SET referral_timestamp = EXCLUDED.referral_timestamp
 	`
 
+	UpdateFollows = `
+	INSERT INTO follows (reader_id, author_id)
+	VALUES ($1, $2)
+	ON CONFLICT DO NOTHING
+	`
+
 	SelectIfExist = `
 	SELECT EXISTS(
 		SELECT 1
